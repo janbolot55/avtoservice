@@ -1,0 +1,7 @@
+{"level":"info","message":"✅ Database connected","timestamp":"2026-05-17T14:11:47.449Z"}
+{"level":"info","message":"🚀 AutoService API running on port 4000","timestamp":"2026-05-17T14:11:47.460Z"}
+{"level":"info","message":"📦 Environment: development","timestamp":"2026-05-17T14:11:47.462Z"}
+{"level":"info","message":"🌐 CORS Origin: http://localhost:3000","timestamp":"2026-05-17T14:11:47.463Z"}
+{"level":"info","message":"::1 - - [17/May/2026:14:12:17 +0000] \"GET /api/health HTTP/1.1\" 200 72 \"-\" \"curl/8.10.1\"","timestamp":"2026-05-17T14:12:17.145Z"}
+{"level":"info","message":"::1 - - [17/May/2026:14:13:02 +0000] \"POST /api/auth/login HTTP/1.1\" 200 902 \"-\" \"curl/8.10.1\"","timestamp":"2026-05-17T14:13:02.120Z"}
+{"level":"info","message":"::1 - - [17/May/2026:14:13:19 +0000] \"POST /api/auth/login HTTP/1.1\" 200 902 \"-\" \"curl/8.10.1\"","timestamp":"2026-05-17T14:13:19.254Z"}

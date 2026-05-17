@@ -1,0 +1,363 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CLIENT
+  MASTER
+  ADMIN
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum OrderStatus {
+  CREATED
+  DIAGNOSED
+  IN_REPAIR
+  PARTS_ORDERED
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  PARTIALLY_PAID
+  REFUNDED
+  CANCELLED
+}
+
+enum NotificationType {
+  BOOKING_CONFIRMED
+  BOOKING_CANCELLED
+  ORDER_STATUS_CHANGED
+  ORDER_COMPLETED
+  PAYMENT_RECEIVED
+  MESSAGE_RECEIVED
+  REMINDER
+  PROMOTION
+}
+
+enum ServiceCategory {
+  ENGINE
+  TRANSMISSION
+  BRAKES
+  SUSPENSION
+  ELECTRICAL
+  BODYWORK
+  DIAGNOSTICS
+  MAINTENANCE
+  TIRES
+  AC
+  EXHAUST
+  FUEL_SYSTEM
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  phone        String?  @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  avatar       String?
+  role         Role     @default(CLIENT)
+  isActive     Boolean  @default(true)
+  isVerified   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  cars          Car[]
+  bookings      Booking[]        @relation("ClientBookings")
+  masterOrders  RepairOrder[]    @relation("MasterOrders")
+  reviews       Review[]
+  sentMessages  Message[]        @relation("SentMessages")
+  notifications Notification[]
+  activityLogs  ActivityLog[]
+  refreshTokens RefreshToken[]
+  masterProfile MasterProfile?
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@map("refresh_tokens")
+}
+
+model MasterProfile {
+  id           String   @id @default(uuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  specialties  String[]
+  experience   Int      @default(0)
+  rating       Float    @default(0)
+  totalOrders  Int      @default(0)
+  bio          String?
+  isAvailable  Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  schedules Schedule[]
+
+  @@map("master_profiles")
+}
+
+model Car {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  make         String
+  model        String
+  year         Int
+  vin          String?  @unique
+  plateNumber  String?
+  color        String?
+  mileage      Int?
+  fuelType     String?
+  transmission String?
+  engineSize   String?
+  notes        String?
+  documents    String[]
+  images       String[]
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  bookings     Booking[]
+  repairOrders RepairOrder[]
+
+  @@map("cars")
+}
+
+model Service {
+  id          String          @id @default(uuid())
+  name        String
+  slug        String          @unique
+  description String?
+  category    ServiceCategory
+  price       Decimal         @db.Decimal(10, 2)
+  duration    Int
+  image       String?
+  isActive    Boolean         @default(true)
+  isPopular   Boolean         @default(false)
+  sortOrder   Int             @default(0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  bookingServices BookingService[]
+
+  @@map("services")
+}
+
+model Booking {
+  id          String        @id @default(uuid())
+  clientId    String
+  client      User          @relation("ClientBookings", fields: [clientId], references: [id])
+  carId       String
+  car         Car           @relation(fields: [carId], references: [id])
+  date        DateTime
+  timeSlot    String
+  status      BookingStatus @default(PENDING)
+  totalPrice  Decimal       @db.Decimal(10, 2)
+  notes       String?
+  qrCode      String?
+  confirmedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  services     BookingService[]
+  repairOrder  RepairOrder?
+
+  @@map("bookings")
+}
+
+model BookingService {
+  id        String  @id @default(uuid())
+  bookingId String
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id])
+  price     Decimal @db.Decimal(10, 2)
+  quantity  Int     @default(1)
+
+  @@map("booking_services")
+}
+
+model RepairOrder {
+  id          String      @id @default(uuid())
+  orderNumber String      @unique
+  bookingId   String?     @unique
+  booking     Booking?    @relation(fields: [bookingId], references: [id])
+  carId       String
+  car         Car         @relation(fields: [carId], references: [id])
+  masterId    String?
+  master      User?       @relation("MasterOrders", fields: [masterId], references: [id])
+  status      OrderStatus @default(CREATED)
+  diagnosis   String?
+  workDone    String?
+  partsUsed   Json?
+  totalCost   Decimal     @db.Decimal(10, 2) @default(0)
+  laborCost   Decimal     @db.Decimal(10, 2) @default(0)
+  partsCost   Decimal     @db.Decimal(10, 2) @default(0)
+  photos      String[]
+  beforePhotos String[]
+  afterPhotos  String[]
+  startedAt   DateTime?
+  completedAt DateTime?
+  estimatedAt DateTime?
+  notes       String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  payment  Payment?
+  invoice  Invoice?
+  messages Message[]
+
+  @@map("repair_orders")
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  repairOrderId String        @unique
+  repairOrder   RepairOrder   @relation(fields: [repairOrderId], references: [id])
+  amount        Decimal       @db.Decimal(10, 2)
+  paidAmount    Decimal       @db.Decimal(10, 2) @default(0)
+  status        PaymentStatus @default(PENDING)
+  method        String?
+  transactionId String?
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@map("payments")
+}
+
+model Invoice {
+  id            String      @id @default(uuid())
+  invoiceNumber String      @unique
+  repairOrderId String      @unique
+  repairOrder   RepairOrder @relation(fields: [repairOrderId], references: [id])
+  items         Json
+  subtotal      Decimal     @db.Decimal(10, 2)
+  tax           Decimal     @db.Decimal(10, 2)
+  total         Decimal     @db.Decimal(10, 2)
+  pdfUrl        String?
+  issuedAt      DateTime    @default(now())
+  dueAt         DateTime?
+  createdAt     DateTime    @default(now())
+
+  @@map("invoices")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  body      String
+  data      Json?
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@map("notifications")
+}
+
+model Review {
+  id            String   @id @default(uuid())
+  clientId      String
+  client        User     @relation(fields: [clientId], references: [id])
+  rating        Int
+  comment       String?
+  isApproved    Boolean  @default(false)
+  isVisible     Boolean  @default(true)
+  repairOrderId String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("reviews")
+}
+
+model Message {
+  id            String      @id @default(uuid())
+  senderId      String
+  sender        User        @relation("SentMessages", fields: [senderId], references: [id])
+  repairOrderId String
+  repairOrder   RepairOrder @relation(fields: [repairOrderId], references: [id])
+  content       String
+  attachments   String[]
+  isRead        Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+
+  @@map("messages")
+}
+
+model Schedule {
+  id              String        @id @default(uuid())
+  masterId        String
+  master          MasterProfile @relation(fields: [masterId], references: [id])
+  date            DateTime      @db.Date
+  startTime       String
+  endTime         String
+  isAvailable     Boolean       @default(true)
+  maxBookings     Int           @default(4)
+  currentBookings Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([masterId, date, startTime])
+  @@map("schedules")
+}
+
+model ActivityLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String?
+  entityId  String?
+  details   Json?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@map("activity_logs")
+}
+
+model Promotion {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  discount    Decimal  @db.Decimal(5, 2)
+  code        String   @unique
+  isActive    Boolean  @default(true)
+  startsAt    DateTime
+  endsAt      DateTime
+  usageLimit  Int?
+  usageCount  Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("promotions")
+}
